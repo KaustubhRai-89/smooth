@@ -208,17 +208,21 @@ pub fn clips(link: &Link) -> Sender<()> {
     thread("clipboard", move || {
         let (reader, mut sequence) = (os::clipboard::reader(), 0);
         while rx.recv().is_ok() {
-            // Some programs clear it first and open it again to fill it, and would find us in the way.
-            std::thread::sleep(Duration::from_millis(20));
-            // Of several in a row only the last is still there.
-            while rx.try_recv().is_ok() {}
-            // What we copied ourselves is already where it belongs.
             if os::clipboard::owner() == link.host {
                 continue;
             }
             // Asked first: the program may be gone once its picture has been read.
             let from = os::clipboard::owner_program().unwrap_or_default();
             let shot = || is_shot(&from, os::keys::since_snip());
+            // Some programs clear it first and open it again to fill it, and would find us in the way.
+            // Snipping Tool needs longer before a screenshot is read, or it skips saving the original.
+            std::thread::sleep(smooth_core::stash::clipboard_pause(shot()));
+            // Of several in a row only the last is still there.
+            while rx.try_recv().is_ok() {}
+            // What we copied ourselves is already where it belongs.
+            if os::clipboard::owner() == link.host {
+                continue;
+            }
             let plain = |kind| Some(Copied { kind, picture: None, small: None });
             let c = os::clipboard::read_changed(reader, &mut sequence).and_then(|c| match c {
                 os::clipboard::Clip::Text(t) => plain(StashKind::Text(t)),

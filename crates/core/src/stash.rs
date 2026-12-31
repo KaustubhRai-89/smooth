@@ -231,6 +231,16 @@ pub fn is_shot(program: &str, keys: Option<u64>) -> bool {
     TAKERS.iter().any(|t| p.starts_with(t)) || HELPERS.contains(&p.as_str()) && keys.is_some_and(|s| s <= 60)
 }
 
+/// How long to let the clipboard settle before reading it. Windows 11's Snipping Tool loses a screenshot's
+/// automatic save when another program reads it too soon, so screenshots wait longer than anything else.
+pub fn clipboard_pause(shot: bool) -> Duration {
+    if shot {
+        Duration::from_millis(500)
+    } else {
+        Duration::from_millis(20)
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Stash {
     #[serde(serialize_with = "lasting")]
@@ -545,6 +555,11 @@ mod tests {
         ] {
             assert_eq!(is_shot(program, keys), is, "{program}");
         }
+    }
+    #[test]
+    fn screenshots_are_read_after_a_longer_pause() {
+        assert_eq!(clipboard_pause(false), Duration::from_millis(20));
+        assert!(clipboard_pause(true) >= Duration::from_millis(500), "Snipping Tool needs time to save first");
     }
     #[test]
     fn login_codes_are_not_written_down() {
